@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>AI Governance Assessment</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --border: #2a2e37;
+    --text: #e6e8eb;
+    --muted: #9aa1ab;
+    --accent: #5b8cff;
+    --low: #3ecf8e;
+    --medium: #f5b942;
+    --high: #ef5c5c;
+    --insufficient: #7a7f8a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    margin: 0;
+    padding: 2rem;
+  }
+  .container { max-width: 900px; margin: 0 auto; }
+  h1 { font-size: 1.4rem; margin-bottom: 0.25rem; }
+  .subtitle { color: var(--muted); margin-bottom: 2rem; font-size: 0.9rem; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+  label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 0.3rem; margin-top: 0.9rem; }
+  input, textarea, select {
+    width: 100%;
+    background: #0d0f13;
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 0.6rem;
+    font-family: inherit;
+    font-size: 0.9rem;
+  }
+  textarea { min-height: 100px; resize: vertical; }
+  button {
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 0.65rem 1.2rem;
+    font-size: 0.9rem;
+    cursor: pointer;
+    margin-top: 1.2rem;
+  }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  button.secondary { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .verdict-card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+    margin-bottom: 0.8rem;
+  }
+  .verdict-header { display: flex; justify-content: space-between; align-items: center; }
+  .dimension-name { font-weight: 600; }
+  .risk-badge {
+    font-size: 0.75rem;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    font-weight: 600;
+  }
+  .risk-Low { background: rgba(62,207,142,0.15); color: var(--low); }
+  .risk-Medium { background: rgba(245,185,66,0.15); color: var(--medium); }
+  .risk-High { background: rgba(239,92,92,0.15); color: var(--high); }
+  .risk-Insufficient-Evidence { background: rgba(122,127,138,0.15); color: var(--insufficient); }
+  .reasoning { margin-top: 0.6rem; font-size: 0.88rem; color: #cfd3d9; }
+  .citations { margin-top: 0.7rem; }
+  .citation {
+    font-size: 0.78rem;
+    color: var(--muted);
+    border-left: 2px solid var(--border);
+    padding-left: 0.6rem;
+    margin-top: 0.4rem;
+  }
+  .citation .source-tag {
+    display: inline-block;
+    font-size: 0.7rem;
+    padding: 0.1rem 0.4rem;
+    border-radius: 4px;
+    background: #21252e;
+    margin-right: 0.4rem;
+  }
+  .tag-Law-Regulation { background: rgba(239,92,92,0.18); color: #ef8c8c; }
+  .tag-Regulatory-Guidance { background: rgba(245,185,66,0.18); color: #f5c66a; }
+  .tag-Industry-Standard { background: rgba(91,140,255,0.18); color: #8fadff; }
+  .tag-Research { background: rgba(62,207,142,0.18); color: #6fe0ac; }
+  .tag-Vendor-Information { background: rgba(180,140,255,0.18); color: #c6a8ff; }
+  .tag-General-Web-Content { background: rgba(154,161,171,0.18); color: #b7bcc4; }
+  .toggle-citations {
+    background: none;
+    border: none;
+    color: var(--accent);
+    font-size: 0.78rem;
+    cursor: pointer;
+    padding: 0;
+    margin-top: 0.6rem;
+  }
+  .summary-banner {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-bottom: 1rem;
+    padding: 0.7rem 1rem;
+    background: #12151b;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+  }
+  .status-line { font-size: 0.82rem; color: var(--muted); margin-top: 0.6rem; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>AI Governance Research &amp; Assessment</h1>
+  <div class="subtitle">Submit an AI use case and get an evidence-grounded governance assessment across 10 dimensions.</div>
+
+  <div class="panel">
+    <label>Organization</label>
+    <select id="orgSelect"></select>
+
+    <label>Use Case Title</label>
+    <input id="titleInput" placeholder="e.g. Automated Loan Approval Model" />
+
+    <label>Use Case Description</label>
+    <textarea id="descInput" placeholder="Describe what the AI system does, what data it uses, who it affects, and how decisions are made..."></textarea>
+
+    <button id="submitBtn">Submit &amp; Assess</button>
+    <div class="status-line" id="statusLine"></div>
+  </div>
+
+  <div id="resultsPanel" class="panel hidden">
+    <div class="summary-banner" id="summaryBanner"></div>
+    <div id="verdictsContainer"></div>
+  </div>
+</div>
+
+<script>
+const API_BASE = "/api";
+
+async function loadOrganizations() {
+  const res = await fetch(`${API_BASE}/organizations`);
+  const orgs = await res.json();
+  const select = document.getElementById("orgSelect");
+  select.innerHTML = "";
+  if (orgs.length === 0) {
+    select.innerHTML = `<option value="">No organizations yet — run scripts/seed_data.py</option>`;
+    return;
+  }
+  orgs.forEach(org => {
+    const opt = document.createElement("option");
+    opt.value = org.id;
+    opt.textContent = `${org.name} (${org.industry || "no industry set"})`;
+    select.appendChild(opt);
+  });
+}
+
+function riskClass(risk) {
+  return "risk-" + risk.replace(/\s+/g, "-");
+}
+
+function authorityTagClass(level) {
+  return "tag-" + level.replace(/[\/\s]+/g, "-");
+}
+
+function renderAssessment(assessment) {
+  const panel = document.getElementById("resultsPanel");
+  const banner = document.getElementById("summaryBanner");
+  const container = document.getElementById("verdictsContainer");
+
+  banner.textContent = `${assessment.overall_summary} (Model(s): ${assessment.model_used})`;
+  container.innerHTML = "";
+
+  assessment.dimension_verdicts.forEach((v, idx) => {
+    const card = document.createElement("div");
+    card.className = "verdict-card";
+
+    const citationsHtml = v.citations.map(c => `
+      <div class="citation">
+        <span class="source-tag ${authorityTagClass(c.authority_level)}">${c.authority_level}</span>${c.document_title}${c.section_reference ? " — " + c.section_reference : ""}
+        <div style="margin-top:0.3rem; color:#b6bac2;">${c.text.slice(0, 280)}${c.text.length > 280 ? "…" : ""}</div>
+        <div style="margin-top:0.3rem; font-size:0.72rem; color:#787e88;">
+          ${c.publisher ? c.publisher : ""}${c.publication_date ? " · " + c.publication_date : ""}
+          ${c.origin_url ? ` · <a href="${c.origin_url}" target="_blank" style="color:#5b8cff;">source link</a>` : ""}
+        </div>
+      </div>
+    `).join("");
+
+    card.innerHTML = `
+      <div class="verdict-header">
+        <span class="dimension-name">${v.dimension}</span>
+        <span class="risk-badge ${riskClass(v.risk_level)}">${v.risk_level}</span>
+      </div>
+      <div class="reasoning">${v.reasoning}</div>
+      ${v.citations.length > 0 ? `
+        <button class="toggle-citations" data-idx="${idx}">Show evidence (${v.citations.length})</button>
+        <div class="citations hidden" id="citations-${idx}">${citationsHtml}</div>
+      ` : ""}
+    `;
+    container.appendChild(card);
+  });
+
+  document.querySelectorAll(".toggle-citations").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const idx = btn.getAttribute("data-idx");
+      const el = document.getElementById(`citations-${idx}`);
+      el.classList.toggle("hidden");
+      btn.textContent = el.classList.contains("hidden")
+        ? btn.textContent.replace("Hide", "Show")
+        : btn.textContent.replace("Show", "Hide");
+    });
+  });
+
+  panel.classList.remove("hidden");
+}
+
+document.getElementById("submitBtn").addEventListener("click", async () => {
+  const orgId = document.getElementById("orgSelect").value;
+  const title = document.getElementById("titleInput").value.trim();
+  const description = document.getElementById("descInput").value.trim();
+  const statusLine = document.getElementById("statusLine");
+  const btn = document.getElementById("submitBtn");
+
+  if (!orgId || !title || !description) {
+    statusLine.textContent = "Please fill in all fields.";
+    return;
+  }
+
+  btn.disabled = true;
+  statusLine.textContent = "Submitting use case...";
+
+  try {
+    const useCaseRes = await fetch(`${API_BASE}/use-cases`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ organization_id: parseInt(orgId), title, description }),
+    });
+    if (!useCaseRes.ok) throw new Error(await useCaseRes.text());
+    const useCase = await useCaseRes.json();
+
+    statusLine.textContent = "Retrieving evidence and running assessment across 10 dimensions (this may take 20-40s)...";
+
+    const assessRes = await fetch(`${API_BASE}/use-cases/${useCase.id}/assess`, { method: "POST" });
+    if (!assessRes.ok) throw new Error(await assessRes.text());
+    const assessment = await assessRes.json();
+
+    statusLine.textContent = "Assessment complete.";
+    renderAssessment(assessment);
+  } catch (err) {
+    statusLine.textContent = "Error: " + err.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+loadOrganizations();
+</script>
+</body>
+</html>
