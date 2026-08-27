@@ -81,6 +81,21 @@ uvicorn app.main:app --reload --port 8000
 
 Open http://localhost:8000 in your browser.
 
+## Known limitation: seed knowledge base is intentionally small
+
+The seed corpus ships with only 3-4 short illustrative source excerpts (see
+`scripts/seed_data.py`). This is enough to demonstrate the pipeline end-to-end,
+but it means retrieval for some dimensions (e.g. "Privacy," for which no seed
+source substantively discusses data privacy) may surface only tangentially
+related evidence. The application's evidence-gating logic (see
+`app/services/assessment_service.py`) requires the LLM to self-report whether
+retrieved evidence actually addresses the dimension, and overrides to
+"Insufficient Evidence" when it doesn't — this is a **feature**, not a bug: it
+surfaces knowledge base gaps honestly instead of letting the model paper over
+them. For a stronger real-world submission, add more sources per dimension
+(e.g. a GDPR excerpt for Privacy, a NIST bias-testing section for
+Bias/Fairness) via `POST /api/sources/ingest`.
+
 ## Testing the "surprise record" scenario
 
 The application never hard-codes a use case. To test with a brand-new input:
