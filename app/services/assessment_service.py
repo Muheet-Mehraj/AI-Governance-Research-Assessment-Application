@@ -10,6 +10,16 @@ LLM is never even asked to guess — the dimension is marked "Insufficient
 Evidence" by rule, not by model judgment. This is the mechanism that
 prevents confident-sounding hallucination from masquerading as grounded
 governance analysis.
+Also, "Insufficient Evidence" is enforced at TWO points, not one:
+1. If retrieval finds nothing above the similarity threshold at all -> rule-based
+   Insufficient Evidence, the LLM is never called.
+2. If evidence IS retrieved but the model itself judges that evidence doesn't
+   actually address the dimension, the model must say so via an explicit
+   "evidence_addresses_dimension": false field -> we override to Insufficient
+   Evidence regardless of what risk_level the model guessed. This closes the
+   gap where a model can retrieve tangentially-similar chunks (e.g. EU AI Act
+   text about logging showing up for a "Privacy" query) and still confidently
+   assign a risk level despite admitting the evidence doesn't cover the topic.
 """
 import json
 import logging
@@ -31,11 +41,16 @@ against ONE specific governance dimension, using ONLY the evidence excerpts prov
 Rules you must follow strictly:
 1. Base your assessment ONLY on the provided evidence excerpts. Do not use outside knowledge \
 of regulations not shown to you.
-2. If the evidence does not clearly address this dimension for this use case, say so honestly \
-rather than inferring or guessing.
+2. First decide: does the evidence actually address this specific dimension for this use case, \
+or is it only tangentially related (e.g. it discusses a different governance topic entirely)? \
+Be strict here — evidence about logging or oversight does NOT address "Privacy" just because \
+it appears in the same regulation.
 3. Always respond in valid JSON with exactly these fields:
-   {"risk_level": "Low" | "Medium" | "High", "reasoning": "<2-4 sentences, referencing the evidence>"}
-4. Keep reasoning grounded — reference what the evidence actually says, not general assumptions.
+   {"evidence_addresses_dimension": true | false, "risk_level": "Low" | "Medium" | "High", "reasoning": "<2-4 sentences, referencing the evidence>"}
+4. If evidence_addresses_dimension is false, still provide your best-guess risk_level, but your \
+reasoning MUST explain what is missing — the system will override your risk_level to
+"Insufficient Evidence" automatically in that case, so be honest rather than stretching the evidence.
+5. Keep reasoning grounded — reference what the evidence actually says, not general assumptions.
 """
 
 
@@ -85,9 +100,21 @@ def _assess_single_dimension(
         parsed = json.loads(raw_response)
         risk_level = parsed.get("risk_level", "").strip()
         reasoning = parsed.get("reasoning", "").strip()
+        evidence_addresses_dimension = parsed.get("evidence_addresses_dimension", True)
 
         if risk_level not in {"Low", "Medium", "High"}:
             raise ValueError(f"Model returned invalid risk_level: {risk_level!r}")
+
+        # Rule-based override: the model does not get the final say on whether
+        # weak/tangential evidence counts as grounding. If it admits the
+        # evidence doesn't address the dimension, we force Insufficient
+        # Evidence regardless of what risk_level it guessed.
+        if not evidence_addresses_dimension:
+            reasoning = (
+                f"The model determined the retrieved evidence does not sufficiently address "
+                f"'{dimension}' for this use case. Its underlying reasoning: {reasoning}"
+            )
+            risk_level = "Insufficient Evidence"
 
     except (AllModelsFailedError, json.JSONDecodeError, ValueError) as e:
         logger.error(f"Assessment failed for dimension={dimension}: {e}")
@@ -125,27 +152,31 @@ def run_assessment(db: Session, use_case_id: int) -> Assessment:
     db.flush()
 
     models_used = set()
+    verdicts_in_memory: List[DimensionVerdict] = []
     for dimension in GOVERNANCE_DIMENSIONS:
         result = _assess_single_dimension(db, use_case, dimension)
         verdict, model_used = result
         verdict.assessment_id = assessment.id
         db.add(verdict)
         models_used.add(model_used)
+        verdicts_in_memory.append(verdict)
 
     assessment.model_used = ", ".join(sorted(models_used))
-    assessment.overall_summary = _build_overall_summary(db, assessment.id)
+    # Built from the in-memory list, NOT a fresh DB query — the session is
+    # configured with autoflush=False, so querying here before an explicit
+    # flush/commit would silently return zero rows and produce an empty summary.
+    assessment.overall_summary = _build_overall_summary(verdicts_in_memory)
 
     db.commit()
     db.refresh(assessment)
     return assessment
 
 
-def _build_overall_summary(db: Session, assessment_id: int) -> str:
+def _build_overall_summary(verdicts: List[DimensionVerdict]) -> str:
     """Deterministic (non-LLM) roll-up: count risk levels, no extra model call needed."""
-    verdicts = db.query(DimensionVerdict).filter(DimensionVerdict.assessment_id == assessment_id).all()
     counts = {"High": 0, "Medium": 0, "Low": 0, "Insufficient Evidence": 0}
     for v in verdicts:
         counts[v.risk_level] = counts.get(v.risk_level, 0) + 1
 
     parts = [f"{v} {k}" for k, v in counts.items() if v > 0]
-    return "Assessment complete: " + ", ".join(parts) + " across governance dimensions."
+    return "Assessment complete: " + ", ".join(parts) + " across 10 governance dimensions."
