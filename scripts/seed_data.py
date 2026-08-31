@@ -1,6 +1,6 @@
 import os
 from sqlalchemy.orm import Session
-from app.models.db import SessionLocal, init_db, Organization, SourceDocument, DocumentChunk
+from app.models.db import SessionLocal, init_db, Organization, SourceDocument, SourceChunk
 from app.clients.embedding_client import get_embedding_client
 from app.clients.vector_client import get_vector_client
 
@@ -44,7 +44,7 @@ def run():
     try:
         org = db.query(Organization).first()
         if not org:
-            org = Organization(name="Demo Financial Services Co.", sector="Financial Services")
+            org = Organization(name="Demo Financial Services Co.", industry="Financial Services")
             db.add(org)
             db.commit()
             db.refresh(org)
@@ -52,21 +52,22 @@ def run():
         if db.query(SourceDocument).count() == 0:
             all_chunks = []
             chunk_metadata = []
+            faiss_counter = 0
             
             for doc_data in SAMPLE_DOCS:
                 doc = SourceDocument(
                     title=doc_data["title"],
-                    authority_level=doc_data["authority_level"],
-                    organization_id=org.id
+                    authority_level=doc_data["authority_level"]
                 )
                 db.add(doc)
                 db.commit()
                 db.refresh(doc)
 
                 for chunk_text in doc_data["chunks"]:
-                    chunk = DocumentChunk(
-                        source_document_id=doc.id,
-                        content=chunk_text
+                    chunk = SourceChunk(
+                        document_id=doc.id,
+                        text=chunk_text,
+                        faiss_index_id=faiss_counter
                     )
                     db.add(chunk)
                     db.commit()
@@ -74,12 +75,17 @@ def run():
 
                     all_chunks.append(chunk_text)
                     chunk_metadata.append(chunk.id)
+                    faiss_counter += 1
 
             if all_chunks:
                 embeddings = embedder.embed_batch(all_chunks)
                 vector_store.add(embeddings, chunk_metadata)
                 vector_store.save()
             print("Successfully seeded all dimensions and rebuilt vector store.")
+    except Exception as e:
+        db.rollback()
+        print(f"Database error during seed: {e}")
+        raise
     finally:
         db.close()
 
