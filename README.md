@@ -44,6 +44,8 @@ All organizations, regulatory documents, text chunks, use cases, and dimension v
 
 ![Database ER Diagram](https://raw.githubusercontent.com/Muheet-Mehraj/AI-Governance-Research-Assessment-Application/main/docs/ER%20Diagram%20Assessment.png)
 
+
+
 ### Why this stack
 
 | Component        | Choice                          | Why |
