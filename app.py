@@ -12,14 +12,12 @@ except Exception:
     pass
 
 @app.on_event("startup")
-def run_startup_seed():
+def startup_event():
     try:
-        import runpy
-        print("Starting knowledge base & vector database seeding...")
-        runpy.run_module("scripts.seed_data", run_name="__main__")
-        print("Knowledge base and FAISS vector index seeded successfully.")
+        from scripts.seed_data import run
+        run()
     except Exception as e:
-        print(f"Startup seed error: {e}")
+        print(f"Seeding notice: {e}")
 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=7860)
