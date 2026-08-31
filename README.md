@@ -34,7 +34,7 @@ the model guess.
 
 The assessment engine decouples ingestion, vector retrieval, and LLM orchestration into discrete layers:
 
-![System Architecture](https://raw.githubusercontent.com/Muheet-Mehraj/AI-Governance-Research-Assessment-Application/main/docs/governance_app_architecture.png)
+![System Architecture](docs/governance_app_architecture.png)
 
 ---
 
@@ -42,7 +42,7 @@ The assessment engine decouples ingestion, vector retrieval, and LLM orchestrati
 
 All organizations, regulatory documents, text chunks, use cases, and dimension verdicts are modeled as relational entities linked to vector index positions:
 
-![Database ER Diagram](https://raw.githubusercontent.com/Muheet-Mehraj/AI-Governance-Research-Assessment-Application/main/docs/ER%20Diagram%20Assessment.png)
+![Database ER Diagram](docs/ER%20Diagram%20Assessment.png)
 
 
 
