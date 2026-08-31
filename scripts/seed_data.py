@@ -2,7 +2,9 @@ import os
 from sqlalchemy.orm import Session
 from app.models.db import SessionLocal, init_db, Organization, SourceDocument, SourceChunk
 from app.clients.embedding_client import get_embedding_client
-from app.clients.vector_client import get_vector_client
+
+# Ensure this module name matches your actual file name (e.g., vector_store.py)
+from app.clients.vector_store import get_vector_store
 
 SAMPLE_DOCS = [
     {
@@ -39,7 +41,7 @@ def run():
     init_db()
     db: Session = SessionLocal()
     embedder = get_embedding_client()
-    vector_store = get_vector_client()
+    vector_store = get_vector_store()  # <-- FIXED
 
     try:
         org = db.query(Organization).first()
@@ -74,13 +76,13 @@ def run():
                     db.refresh(chunk)
 
                     all_chunks.append(chunk_text)
-                    chunk_metadata.append(chunk.id)
+                    chunk_metadata.append({"chunk_id": chunk.id})  # <-- FIXED: Now passes a dict
                     faiss_counter += 1
 
             if all_chunks:
                 embeddings = embedder.embed_batch(all_chunks)
                 vector_store.add(embeddings, chunk_metadata)
-                vector_store.save()
+                vector_store.persist()  # <-- FIXED
             print("Successfully seeded all dimensions and rebuilt vector store.")
     except Exception as e:
         db.rollback()
