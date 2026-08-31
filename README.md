@@ -1,3 +1,15 @@
+---
+title: AI Governance Assessment
+emoji: ⚖️
+colorFrom: blue
+colorTo: indigo
+sdk: gradio
+sdk_version: 4.44.0
+python_version: 3.11.9
+app_file: app.py
+pinned: false
+---
+
 # AI Governance Research & Assessment Application
 
 Built for the MODUS Enterprise AI Build Challenge — Assignment 7.
