@@ -14,6 +14,7 @@ pinned: false
 
 Built for the MODUS Enterprise AI Build Challenge — Assignment 7.
 
+
 ## What it does
 
 You describe an AI use case (e.g. "an automated loan approval model using
@@ -29,26 +30,19 @@ Every verdict is retrieval-grounded: if no relevant evidence exists for a
 dimension, the system reports "Insufficient Evidence" rather than letting
 the model guess.
 
-## Architecture
+## System Architecture
 
-```
-Frontend (HTML/JS)
-      |
-FastAPI backend  <-- API layer (app/api/routes.py)
-      |
-Assessment Service (app/services/assessment_service.py)
-      |            \
-Retrieval Service    LLM Client (Groq, with model fallback chain)
-      |
-Vector Store (FAISS)  <---  Embedding Client (local sentence-transformers)
-      |
-Relational DB (SQLite/Postgres) — organizations, use cases, assessments,
-                                   dimension verdicts, source documents, chunks
-```
+The assessment engine decouples ingestion, vector retrieval, and LLM orchestration into discrete layers:
 
-Every external dependency (embedding model, vector store, LLM provider) sits
-behind a small interface in `app/clients/`, so any one of them can be
-swapped without touching business logic in `app/services/`.
+![System Architecture](https://raw.githubusercontent.com/Muheet-Mehraj/AI-Governance-Research-Assessment-Application/main/docs/governance_app_architecture.png)
+
+---
+
+## Entity-Relationship (ER) Data Model
+
+All organizations, regulatory documents, text chunks, use cases, and dimension verdicts are modeled as relational entities linked to vector index positions:
+
+![Database ER Diagram](https://raw.githubusercontent.com/Muheet-Mehraj/AI-Governance-Research-Assessment-Application/main/docs/ER%20Diagram%20Assessment.png)
 
 ### Why this stack
 
