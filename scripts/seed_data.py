@@ -1,4 +1,5 @@
 import os
+from sqlalchemy.orm import Session
 from app.models.db import SessionLocal, init_db, Organization, SourceDocument, DocumentChunk
 from app.clients.embedding_client import get_embedding_client
 from app.clients.vector_client import get_vector_client
@@ -8,35 +9,35 @@ SAMPLE_DOCS = [
         "title": "EU Artificial Intelligence Act (Regulation 2024/1689)",
         "authority_level": "Law/Regulation",
         "chunks": [
-            "Article 14 Human Oversight: High-risk AI systems shall be designed and developed with appropriate human-machine interface tools so they can be effectively overseen by natural persons during deployment.",
-            "Article 10 Data and Data Governance: High-risk AI systems using model training shall use training, validation, and testing datasets that meet quality criteria concerning bias prevention and privacy.",
-            "Article 13 Transparency and Provision of Information: High-risk AI systems shall enable deployers to interpret the system's output and use it appropriately.",
-            "Article 6 High-Risk AI Classification: AI systems used for evaluating creditworthiness or credit scoring of natural persons are classified as high-risk AI systems requiring mandatory conformity assessments.",
-            "Article 15 Cybersecurity and Robustness: High-risk AI systems shall achieve an appropriate level of accuracy, robustness, cybersecurity, and resilience against adversarial exploitation."
-        ]
-    },
-    {
-        "title": "General Data Protection Regulation (GDPR)",
-        "authority_level": "Law/Regulation",
-        "chunks": [
-            "Article 22 Automated Decision-Making: The data subject shall have the right not to be subject to a decision based solely on automated processing, including profiling, which produces legal effects concerning him or her.",
-            "Article 5 Data Processing Principles: Personal data shall be processed lawfully, fairly, and in a transparent manner, and limited to what is necessary for the purposes for which they are processed."
+            "Article 14 Human Oversight: High-risk AI systems shall be designed and developed in such a way, including with appropriate human-machine interface tools, that they can be effectively overseen by natural persons during the period in which the AI system is in use.",
+            "Article 10 Data and Data Governance: High-risk AI systems which make use of techniques involving the training of AI models with data shall be developed on the basis of training, validation and testing data sets that meet quality criteria concerning bias prevention and privacy.",
+            "Article 13 Transparency and Provision of Information to Deployers: High-risk AI systems shall be designed to ensure their operation is sufficiently transparent to enable deployers to interpret the system's output and use it appropriately.",
+            "Article 6 Classification Rules for High-Risk AI Systems: AI systems used for credit scoring or evaluating creditworthiness of natural persons are classified as high-risk AI systems requiring mandatory conformity assessments.",
+            "Article 15 Accuracy, Robustness and Cybersecurity: High-risk AI systems shall achieve an appropriate level of accuracy, robustness, cybersecurity, and resilience against adversarial exploitation throughout their lifecycle."
         ]
     },
     {
         "title": "NIST AI Risk Management Framework (AI RMF 1.0)",
         "authority_level": "Standard/Framework",
         "chunks": [
-            "GOVERN 1.2: AI systems must have documented operational risks, continuous monitoring mechanisms, and automated incident response protocols.",
+            "GOVERN 1.2: AI systems must have clearly documented operational risks, monitoring mechanisms, and automated incident response protocols.",
             "MEASURE 2.5: AI system performance, bias metrics, and model degradation must be continuously monitored across production deployment lifetimes.",
-            "MAP 1.5: Document organizational impact, automated decision severity, and potential harms of autonomous algorithmic systems."
+            "MAP 1.5: Document the organizational impact, automated decision severity, and individual harm potential of autonomous algorithmic systems."
+        ]
+    },
+    {
+        "title": "General Data Protection Regulation (GDPR) - Regulation (EU) 2016/679",
+        "authority_level": "Law/Regulation",
+        "chunks": [
+            "Article 22 Automated individual decision-making, including profiling: The data subject shall have the right not to be subject to a decision based solely on automated processing, including profiling, which produces legal effects concerning him or her.",
+            "Article 5 Principles relating to processing of personal data: Personal data shall be processed lawfully, fairly and in a transparent manner in relation to the data subject, and limited to what is necessary."
         ]
     }
 ]
 
-def seed():
+def run():
     init_db()
-    db = SessionLocal()
+    db: Session = SessionLocal()
     embedder = get_embedding_client()
     vector_store = get_vector_client()
 
@@ -50,7 +51,7 @@ def seed():
 
         if db.query(SourceDocument).count() == 0:
             all_chunks = []
-            chunk_ids = []
+            chunk_metadata = []
             
             for doc_data in SAMPLE_DOCS:
                 doc = SourceDocument(
@@ -72,18 +73,15 @@ def seed():
                     db.refresh(chunk)
 
                     all_chunks.append(chunk_text)
-                    chunk_ids.append(chunk.id)
+                    chunk_metadata.append(chunk.id)
 
             if all_chunks:
                 embeddings = embedder.embed_batch(all_chunks)
-                vector_store.add(embeddings, chunk_ids)
+                vector_store.add(embeddings, chunk_metadata)
                 vector_store.save()
-            print("Database & vector store seeding completed.")
-    except Exception as e:
-        print(f"Seed execution error: {e}")
-        db.rollback()
+            print("Successfully seeded all dimensions and rebuilt vector store.")
     finally:
         db.close()
 
 if __name__ == "__main__":
-    seed()
+    run()

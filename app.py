@@ -1,6 +1,6 @@
 ﻿import uvicorn
+import runpy
 from app.main import app
-from scripts.seed_data import seed
 
 # ZeroGPU hook
 try:
@@ -12,11 +12,14 @@ try:
 except Exception:
     pass
 
-# Run seed immediately on import / startup
-try:
-    seed()
-except Exception as e:
-    print(f"Immediate seed error: {e}")
+@app.on_event("startup")
+def run_startup_seed():
+    try:
+        print("Executing seed_data script...")
+        runpy.run_module("scripts.seed_data", run_name="__main__")
+        print("Seed completed successfully.")
+    except Exception as e:
+        print(f"Seed startup notice: {e}")
 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=7860)
