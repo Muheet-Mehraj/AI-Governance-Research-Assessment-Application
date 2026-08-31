@@ -1,6 +1,5 @@
 ﻿import uvicorn
-from contextlib import asynccontextmanager
-from fastapi import FastAPI
+import runpy
 from app.main import app
 
 # ZeroGPU hook
@@ -13,12 +12,12 @@ try:
 except Exception:
     pass
 
-# Auto-seed database during container startup
+# Run seed script on startup
 @app.on_event("startup")
 def run_startup_seed():
     try:
-        from scripts.seed_data import seed
-        seed()
+        runpy.run_module("scripts.seed_data", run_name="__main__")
+        print("Seed script completed successfully.")
     except Exception as e:
         print(f"Startup seed notice: {e}")
 
